@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سلة التسوق – Easier Market</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:#fefaf5;font-family:'Cairo',sans-serif;padding:1rem;}
+        .container{max-width:1000px;margin:auto;background:white;border-radius:2rem;padding:2rem;box-shadow:0 10px 20px rgba(0,0,0,0.03);}
+        .cart-item{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;padding:1rem 0;border-bottom:1px solid #f0e6d8;}
+        .item-img{width:80px;height:80px;object-fit:cover;border-radius:1rem;}
+        .item-details{flex:2;}
+        .qty-control{display:flex;gap:0.5rem;align-items:center;}
+        .qty-btn{background:#f1f5f9;border:none;width:30px;height:30px;border-radius:50%;cursor:pointer;font-weight:bold;}
+        .remove-btn{color:#dc2626;cursor:pointer;font-size:1.2rem;}
+        .summary{background:#fef9e3;padding:1.5rem;border-radius:1.5rem;margin-top:1.5rem;}
+        .checkout-btn{background:#d97706;color:white;width:100%;padding:1rem;border-radius:2rem;font-weight:bold;border:none;margin-top:1rem;cursor:pointer;font-size:1.1rem;}
+        .empty{text-align:center;padding:3rem;}
+        .back-link{display:inline-block;margin-top:1rem;color:#d97706;text-decoration:none;}
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1><i class="fa-solid fa-basket-shopping"></i> سلة المشتريات</h1>
+    <div id="cartItems"></div>
+    <div id="cartSummary"></div>
+    <a href="index.html" class="back-link"><i class="fa-solid fa-arrow-right"></i> متابعة التسوق</a>
+</div>
+<script>
+    const CART_KEY = 'easier_cart';
+    function getCart() { return JSON.parse(localStorage.getItem(CART_KEY) || '[]'); }
+    function saveCart(cart) { localStorage.setItem(CART_KEY, JSON.stringify(cart)); renderCart(); }
+    
+    function renderCart() {
+        let cart = getCart();
+        const itemsDiv = document.getElementById('cartItems');
+        const summaryDiv = document.getElementById('cartSummary');
+        if (cart.length === 0) {
+            itemsDiv.innerHTML = `<div class="empty">🛒 السلة فارغة <br><a href="index.html" class="back-link">تسوق الآن</a></div>`;
+            summaryDiv.innerHTML = '';
+            return;
+        }
+        let subtotal = 0;
+        let html = '';
+        cart.forEach((item, idx) => {
+            const quantity = item.quantity || 1;
+            const total = item.price * quantity;
+            subtotal += total;
+            html += `
+                <div class="cart-item">
+                    <img class="item-img" src="${item.image}" onerror="this.src='https://placehold.co/80'">
+                    <div class="item-details">
+                        <h3>${item.name}</h3>
+                        <div>$${item.price.toFixed(2)}</div>
+                    </div>
+                    <div class="qty-control">
+                        <button class="qty-btn" onclick="updateQty(${idx}, -1)">-</button>
+                        <span>${quantity}</span>
+                        <button class="qty-btn" onclick="updateQty(${idx}, 1)">+</button>
+                    </div>
+                    <div><strong>$${total.toFixed(2)}</strong></div>
+                    <div class="remove-btn" onclick="removeItem(${idx})"><i class="fa-solid fa-trash"></i></div>
+                </div>
+            `;
+        });
+        const shipping = subtotal > 100 ? 0 : 9.99;
+        const total = subtotal + shipping;
+        summaryDiv.innerHTML = `
+            <div class="summary">
+                <div>المجموع الفرعي: $${subtotal.toFixed(2)}</div>
+                <div>الشحن: ${shipping === 0 ? 'مجاني' : '$'+shipping.toFixed(2)}</div>
+                <h3>الإجمالي: $${total.toFixed(2)}</h3>
+                <button class="checkout-btn" onclick="window.location.href='checkout.html'"><i class="fa-solid fa-wallet"></i> إتمام الشراء</button>
+            </div>
+        `;
+        itemsDiv.innerHTML = html;
+    }
+    
+    function updateQty(index, delta) {
+        let cart = getCart();
+        if (cart[index]) {
+            cart[index].quantity = (cart[index].quantity || 1) + delta;
+            if (cart[index].quantity <= 0) cart.splice(index, 1);
+            saveCart(cart);
+        }
+    }
+    
+    function removeItem(index) {
+        let cart = getCart();
+        cart.splice(index, 1);
+        saveCart(cart);
+    }
+    
+    renderCart();
+</script>
+</body>
+</html>

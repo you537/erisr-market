@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الدفع – Easier Market</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:#f1f5f9;font-family:'Cairo',sans-serif;padding:2rem;}
+        .checkout-card{max-width:650px;margin:auto;background:white;border-radius:2rem;padding:2rem;box-shadow:0 10px 20px rgba(0,0,0,0.05);}
+        .order-summary{background:#fef9e3;padding:1rem;border-radius:1rem;margin-bottom:1.5rem;}
+        input,select{width:100%;padding:0.8rem;border:1px solid #e2e8f0;border-radius:1rem;margin:0.5rem 0;font-family:inherit;}
+        button{background:#d97706;color:white;width:100%;padding:1rem;border-radius:2rem;font-weight:bold;border:none;cursor:pointer;margin-top:1rem;font-size:1rem;}
+        label{font-weight:600;display:block;margin-top:0.5rem;}
+        h1{display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;}
+        .payment-options{display:flex;gap:0.8rem;margin:0.5rem 0;flex-wrap:wrap;}
+        .payment-option{flex:1;background:#f8fafc;padding:0.5rem;border-radius:1rem;text-align:center;cursor:pointer;border:1px solid #e2e8f0;transition:0.1s;}
+        .payment-option.selected{background:#d97706;color:white;border-color:#d97706;}
+        .half-info{background:#fef3c7;padding:0.8rem;border-radius:1rem;margin:0.8rem 0;text-align:center;display:none;}
+        .screenshot-preview{max-width:100%;margin-top:0.5rem;border-radius:1rem;max-height:120px;}
+    </style>
+</head>
+<body>
+<div class="checkout-card">
+    <h1><i class="fa-solid fa-wallet"></i> إتمام الدفع</h1>
+    <div id="orderPreview" class="order-summary"></div>
+    
+    <div id="receiverInfo" style="background:#eef2ff;padding:0.8rem;border-radius:1rem;margin-bottom:1rem;text-align:center;"></div>
+    
+    <label>📞 رقم الهاتف (للتواصل)</label>
+    <input type="tel" id="phone" placeholder="مثال: 01012345678" required>
+    
+    <label>🏠 العنوان (التوصيل)</label>
+    <input type="text" id="address" placeholder="المدينة – الشارع – رقم المبنى" required>
+    
+    <label>📱 رقم محفظتك (المرسِل)</label>
+    <input type="text" id="senderWallet" placeholder="مثال: 01098765432" required>
+    
+    <label>📸 إرفاق سكرين شوت التحويل (اختياري)</label>
+    <input type="file" id="screenshotInput" accept="image/*">
+    <div id="screenshotPreview"></div>
+    
+    <label>💳 طريقة الدفع</label>
+    <div class="payment-options" id="paymentOptions">
+        <div class="payment-option" data-method="fullWallet">💵 دفع كامل (محفظة)</div>
+        <div class="payment-option" data-method="cod">📦 دفع عند الاستلام</div>
+        <div class="payment-option" data-method="halfWallet">⚡ دفع نصف المبلغ</div>
+    </div>
+    <div id="halfInfo" class="half-info">⚠️ سيتم دفع نصف المبلغ الآن، والباقي عند الاستلام</div>
+    
+    <button id="payBtn"><i class="fa-solid fa-check-circle"></i> تأكيد الدفع</button>
+</div>
+
+<script>
+    const CART_KEY = 'easier_cart';
+    const ORDERS_KEY = 'easier_orders';
+    const WALLET_KEY = 'easier_wallet';
+    let orderData = null;
+    let screenshotDataURL = null;
+    let selectedMethod = 'fullWallet';
+    
+    function getWallet() {
+        return JSON.parse(localStorage.getItem(WALLET_KEY) || '{"enabled":true,"type":"Vodafone Cash","account":"01012345678","balance":500}');
+    }
+    
+    // معاينة الصورة
+    document.getElementById('screenshotInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                screenshotDataURL = ev.target.result;
+                document.getElementById('screenshotPreview').innerHTML = `<img src="${screenshotDataURL}" class="screenshot-preview">`;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            screenshotDataURL = null;
+            document.getElementById('screenshotPreview').innerHTML = '';
+        }
+    });
+    
+    // التعامل مع اختيار طريقة الدفع
+    const paymentOptions = document.querySelectorAll('.payment-option');
+    const halfDiv = document.getElementById('halfInfo');
+    
+    function selectMethod(method) {
+        selectedMethod = method;
+        paymentOptions.forEach(opt => {
+            if (opt.getAttribute('data-method') === method) {
+                opt.classList.add('selected');
+            } else {
+                opt.classList.remove('selected');
+            }
+        });
+        if (method === 'halfWallet') {
+            halfDiv.style.display = 'block';
+        } else {
+            halfDiv.style.display = 'none';
+        }
+    }
+    
+    paymentOptions.forEach(opt => {
+        opt.addEventListener('click', () => {
+            const method = opt.getAttribute('data-method');
+            selectMethod(method);
+        });
+    });
+    
+    function loadOrder() {
+        let cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+        if (cart.length === 0) {
+            alert('السلة فارغة! سيتم تحويلك إلى المتجر.');
+            window.location.href = 'index.html';
+            return;
+        }
+        let subtotal = cart.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
+        let shipping = subtotal > 100 ? 0 : 9.99;
+        let total = subtotal + shipping;
+        orderData = { items: cart, subtotal, shipping, total };
+        
+        let itemsHtml = orderData.items.map(i => `<li>${i.name} × ${i.quantity || 1} = $${((i.price)*(i.quantity || 1)).toFixed(2)}</li>`).join('');
+        document.getElementById('orderPreview').innerHTML = `
+            <h3>📋 ملخص الطلب</h3>
+            <ul style="list-style:none; padding-right:0;">${itemsHtml}</ul>
+            <div>المجموع الفرعي: $${orderData.subtotal.toFixed(2)}</div>
+            <div>الشحن: ${orderData.shipping === 0 ? 'مجاني' : '$'+orderData.shipping.toFixed(2)}</div>
+            <h3>💰 الإجمالي: $${orderData.total.toFixed(2)}</h3>
+        `;
+        
+        let wallet = getWallet();
+        document.getElementById('receiverInfo').innerHTML = `🔹 سيتم التحويل إلى: ${wallet.type} - ${wallet.account}`;
+        
+        // تعيين الاختيار الافتراضي
+        selectMethod('fullWallet');
+    }
+    
+    function saveOrder() {
+        let phone = document.getElementById('phone').value.trim();
+        let address = document.getElementById('address').value.trim();
+        let sender = document.getElementById('senderWallet').value.trim();
+        if (!phone || !address || !sender) {
+            alert('الرجاء ملء جميع الحقول (الهاتف، العنوان، رقم المحفظة)');
+            return;
+        }
+        
+        let paidAmount = 0;
+        let methodName = '';
+        if (selectedMethod === 'fullWallet') {
+            paidAmount = orderData.total;
+            methodName = 'دفع كامل بالمحفظة';
+        } else if (selectedMethod === 'cod') {
+            paidAmount = 0;
+            methodName = 'الدفع عند الاستلام';
+        } else if (selectedMethod === 'halfWallet') {
+            paidAmount = orderData.total / 2;
+            methodName = `دفع نصف المبلغ ($${paidAmount.toFixed(2)}) والباقي عند الاستلام`;
+        }
+        
+        let details = orderData.items.map(i => `${i.name} (${i.quantity || 1})`).join(', ');
+        let newOrder = {
+            id: Date.now(),
+            timestamp: new Date().toLocaleString('ar-EG'),
+            type: 'cart',
+            details: details,
+            originalTotal: orderData.total,
+            paidAmount: paidAmount,
+            method: selectedMethod,
+            methodName: methodName,
+            phone: phone,
+            address: address,
+            senderWallet: sender,
+            screenshot: screenshotDataURL || null,
+            status: 'new'
+        };
+        
+        let orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+        orders.unshift(newOrder);
+        localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+        
+        // مسح السلة
+        localStorage.removeItem(CART_KEY);
+        alert(`✅ تم تسجيل طلبك بنجاح!\nطريقة الدفع: ${methodName}\nالمبلغ المدفوع: $${paidAmount.toFixed(2)}\nسيتم التواصل معك على ${phone}`);
+        window.location.href = 'index.html';
+    }
+    
+    document.getElementById('payBtn').addEventListener('click', saveOrder);
+    loadOrder();
+</script>
+</body>
+</html>

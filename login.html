@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>دخول المدير – Easier Market</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: linear-gradient(145deg, #1e2a3a, #0f172a);
+            font-family: 'Cairo', system-ui, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .login-card {
+            background: rgba(255,255,255,0.97);
+            border-radius: 2rem;
+            padding: 2rem;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 30px 40px rgba(0,0,0,0.2);
+        }
+        .login-card i { font-size: 3rem; color: #d97706; }
+        h1 { margin: 0.5rem 0; }
+        input {
+            width: 100%;
+            padding: 0.8rem;
+            margin: 1rem 0;
+            border: 1px solid #ddd;
+            border-radius: 2rem;
+        }
+        button {
+            background: #d97706;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 2rem;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .error { color: #dc2626; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <i class="fa-solid fa-lock"></i>
+    <h1>لوحة التحكم</h1>
+    <p>أدخل كلمة المرور:</p>
+    <input type="password" id="password" placeholder="كلمة المرور">
+    <button onclick="login()">دخول</button>
+    <div id="errorMsg" class="error"></div>
+</div>
+<script>
+    // المفتاح الذي سيُخزن فيه الهاش المخزن (يمكن تغييره من الداشبورد)
+    const HASH_KEY = 'easier_admin_hash';
+    // الهاش الافتراضي لكلمة المرور "admin123" (يمكنك تغييره يدوياً)
+    const DEFAULT_HASH = "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"; // admin123
+    
+    async function sha256(message) {
+        const msgBuffer = new TextEncoder().encode(message);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    
+    async function login() {
+        const pass = document.getElementById('password').value;
+        if (!pass) {
+            document.getElementById('errorMsg').innerText = 'الرجاء إدخال كلمة المرور';
+            return;
+        }
+        const enteredHash = await sha256(pass);
+        // قراءة الهاش المخزن (من dashboard إذا تم تغييره)
+        let storedHash = localStorage.getItem(HASH_KEY);
+        if (!storedHash) storedHash = DEFAULT_HASH;
+        
+        if (enteredHash === storedHash) {
+            const token = 'logged_' + Date.now() + '_' + Math.random();
+            sessionStorage.setItem('dashboard_token', token);
+            window.location.href = 'dashboard.html';
+        } else {
+            document.getElementById('errorMsg').innerText = '❌ كلمة المرور غير صحيحة';
+        }
+    }
+</script>
+</body>
+</html>

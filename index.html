@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Easier Market – متجرك الذكي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:'Cairo',sans-serif;background:#fefaf5;}
+        .navbar{background:white;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;box-shadow:0 4px 12px rgba(0,0,0,0.02);z-index:100;}
+        .logo{font-size:1.8rem;font-weight:800;background:linear-gradient(125deg,#d97706,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent;}
+        .cart-btn{background:#f3f4f6;padding:0.5rem 1rem;border-radius:2rem;text-decoration:none;color:#1f2937;font-weight:600;display:flex;align-items:center;gap:0.4rem;}
+        .cart-btn i{font-size:1.2rem;}
+        .hero{background:linear-gradient(105deg,#fffbeb,#fef3c7);text-align:center;padding:3rem 1rem;border-radius:0 0 3rem 3rem;margin-bottom:2rem;}
+        .hero h1{font-size:2.5rem;}
+        .hero span{color:#d97706;}
+        .container{max-width:1300px;margin:auto;padding:2rem;}
+        .products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2rem;}
+        .product-card{background:white;border-radius:2rem;overflow:hidden;transition:transform 0.2s ease, box-shadow 0.2s ease;box-shadow:0 10px 15px -5px rgba(0,0,0,0.03);border:1px solid #f1e5d4;}
+        .product-card:active{transform:scale(0.98);}
+        @media (hover:hover){.product-card:hover{transform:translateY(-6px);box-shadow:0 20px 30px -12px rgba(0,0,0,0.1);}}
+        .product-img{height:230px;overflow:hidden;}
+        .product-img img{width:100%;height:100%;object-fit:cover;transition:transform 0.3s;}
+        .product-card:active .product-img img{transform:scale(1.02);}
+        @media (hover:hover){.product-card:hover .product-img img{transform:scale(1.06);}}
+        .product-info{padding:1.2rem;}
+        .price{font-size:1.8rem;font-weight:800;color:#d97706;}
+        .btn-group{display:flex;gap:0.7rem;margin-top:1rem;}
+        .btn{flex:1;padding:0.6rem;border-radius:2rem;font-weight:600;text-align:center;cursor:pointer;border:none;transition:0.1s;}
+        .btn-cart{background:#f1f5f9;color:#334155;}
+        .btn-cart:active{background:#e2e8f0;}
+        .btn-buy{background:#d97706;color:white;box-shadow:0 2px 6px rgba(217,119,6,0.3);}
+        .btn-buy:active{transform:scale(0.97);}
+        .toast{position:fixed;bottom:20px;left:20px;background:#2d3748;color:white;padding:0.7rem 1.5rem;border-radius:2rem;z-index:1100;animation:fadeIn 0.2s;}
+        @keyframes fadeIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+        footer{background:#1e1b14;color:#c9bcab;text-align:center;padding:2rem;margin-top:3rem;}
+    </style>
+</head>
+<body>
+<nav class="navbar">
+    <div class="logo"><i class="fa-solid fa-store"></i> EasierMarket</div>
+    <a href="cart.html" class="cart-btn">
+        <i class="fa-solid fa-cart-shopping"></i>
+        <span id="cartCount">0</span>
+    </a>
+</nav>
+<section class="hero">
+    <h1>بياناتك   تتمحي  عند  الاستلام  تشفير   تام </h1>
+    <p>آمن ومشفر</p>
+</section>
+<div class="container"><div id="productsGrid" class="products-grid"></div></div>
+<footer>© 2025 Easier Market – متجر ذكي بأمان تام</footer>
+
+<script>
+    // ========== عداد الزوار (يتم تحديثه في الخلفية بدون عرض) ==========
+    function incrementVisitorCounter() {
+        let visits = localStorage.getItem('site_visits');
+        if (visits === null) visits = 0;
+        visits = parseInt(visits) + 1;
+        localStorage.setItem('site_visits', visits);
+    }
+    incrementVisitorCounter();  // تزيد الزيارة عند فتح الصفحة
+
+    const PRODS_KEY='easier_products', CART_KEY='easier_cart';
+    function getProducts(){return JSON.parse(localStorage.getItem(PRODS_KEY) || '[]');}
+    function getCart(){return JSON.parse(localStorage.getItem(CART_KEY) || '[]');}
+    function saveCart(c){localStorage.setItem(CART_KEY, JSON.stringify(c)); updateCount();}
+    function updateCount(){let total = getCart().reduce((s,i)=>s + (i.quantity || 0), 0); document.getElementById('cartCount').innerText = total;}
+    function showToast(m){let t=document.createElement('div'); t.className='toast'; t.innerHTML='✅ '+m; document.body.appendChild(t); setTimeout(()=>t.remove(),2500);}
+    
+    function addToCart(product) {
+        let cart = getCart();
+        let existing = cart.find(item => item.id === product.id);
+        if(existing) existing.quantity = (existing.quantity || 0) + 1;
+        else cart.push({...product, quantity: 1});
+        saveCart(cart);
+        showToast(`${product.name} أضيف للسلة`);
+    }
+    
+    function buyNow(product) {
+        localStorage.setItem('easier_direct_buy', JSON.stringify({product, quantity: 1}));
+        window.location.href = 'checkout.html';
+    }
+    
+    function renderProducts() {
+        const products = getProducts();
+        const grid = document.getElementById('productsGrid');
+        if(!products.length) {
+            grid.innerHTML = '<div style="text-align:center;padding:3rem;">📦 لا توجد منتجات – الرجاء إضافتها من لوحة التحكم</div>';
+            return;
+        }
+        grid.innerHTML = products.map(p => `
+            <div class="product-card">
+                <div class="product-img"><img src="${p.image}" onerror="this.src='https://placehold.co/400x300?text=صورة'"></div>
+                <div class="product-info">
+                    <h3>${p.name}</h3>
+                    <div class="price">$${p.price.toFixed(2)}</div>
+                    <div class="btn-group">
+                        <button class="btn btn-cart" onclick="addToCart(${JSON.stringify(p).replace(/"/g, '&quot;')})"><i class="fa-solid fa-cart-plus"></i> سلة</button>
+                        <button class="btn btn-buy" onclick="buyNow(${JSON.stringify(p).replace(/"/g, '&quot;')})"><i class="fa-solid fa-bolt"></i> شراء فوري</button>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    renderProducts();
+    updateCount();
+    window.addEventListener('storage', () => { renderProducts(); updateCount(); });
+</script>
+</body>
+</html>
